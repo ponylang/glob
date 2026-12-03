@@ -1,0 +1,19 @@
+## Stop matching names and paths that are not valid UTF-8
+
+`Glob.fnmatch`, `Glob.fnmatchcase`, `Glob.filter`, `Glob.glob`, and `Glob.iglob` no longer match a name that is not valid UTF-8. `Glob.glob` and `Glob.iglob` match the path of each file relative to the root, or the full path when the pattern is absolute. So they also skip every file in a directory below the root whose name is not valid UTF-8. Previously, on platforms other than Windows, such a name could match some patterns and not others. For example, the name `a\xFFc` matched `a*c` but did not match `a?c`. Now it matches neither.
+
+```pony
+let name = String.from_array([as U8: 'a'; 0xFF; 'c'])
+
+// Before
+Glob.fnmatchcase(name, "a*c") // true
+
+// After
+Glob.fnmatchcase(name, "a*c") // false
+```
+
+## Update ponylang/regex dependency to 3.0.0
+
+glob now uses ponylang/regex 3.0.0. ponylang/regex 3.0.0 changes its API. If your program also uses ponylang/regex directly, update it to 3.0.0. See the [ponylang/regex 3.0.0 release](https://github.com/ponylang/regex/releases/tag/3.0.0) for its changes.
+
+glob now requires PCRE2 10.35 or later.

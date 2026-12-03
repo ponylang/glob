@@ -27,6 +27,10 @@ primitive Glob
       ?       | matches any single character
       [seq]   | matches any character in seq
       [!seq]  | matches any char not in seq
+
+  A name that is not valid UTF-8 never matches a pattern. For `glob` and
+  `iglob`, the name is the path of each file relative to the root, or the full
+  path when the pattern is absolute.
   """
 
   fun fnmatch(name: String, pattern: String): Bool =>
@@ -45,7 +49,10 @@ primitive Glob
     Tests whether `name` matches `pattern`, including case.
     """
     try
-      Regex(translate(pattern))? == name
+      match \exhaustive\ Regex(translate(pattern))?.has_match(name)
+      | let matched: Bool => matched
+      | let _: RegexMatchError => false
+      end
     else
       false
     end
@@ -62,9 +69,10 @@ primitive Glob
     try
       let regex = Regex(translate(Path.normcase(pattern)))?
       for name in names.values() do
-        try
-          let m = regex(Path.normcase(name))?
-          result.push((name, m.groups()))
+        match \exhaustive\ regex(Path.normcase(name))
+        | let m: Match => result.push((name, m.groups()))
+        | RegexNoMatch => None
+        | let _: RegexMatchError => None
         end
       end
     end
@@ -123,8 +131,10 @@ primitive Glob
             i = j + 1
           end
         else
-          if alpha_num_regex != String(1) .> push(c) then
-            res.append("\\")
+          match \exhaustive\ alpha_num_regex.has_match(String(1) .> push(c))
+          | true => None
+          | false => res.append("\\")
+          | let _: RegexMatchError => res.append("\\")
           end
           res.push(c)
         end
@@ -157,14 +167,17 @@ primitive Glob
     for e in entries.values() do
       try
         let p = dir.join(e)?
-        let m =
-          compiled_pattern(
-            if Path.is_abs(pattern) then
-              p.path
-            else
-              Path.rel(root.path, p.path)?
-            end)?
-        glob_handler(p, m.groups())
+        let subject =
+          if Path.is_abs(pattern) then
+            p.path
+          else
+            Path.rel(root.path, p.path)?
+          end
+        match \exhaustive\ compiled_pattern(subject)
+        | let m: Match => glob_handler(p, m.groups())
+        | RegexNoMatch => None
+        | let _: RegexMatchError => None
+        end
       end
     end
 

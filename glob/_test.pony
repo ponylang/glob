@@ -8,6 +8,12 @@ actor \nodoc\ Main is TestList
   fun tag tests(test: PonyTest) =>
     test(_TestFnMatchCase)
     test(_TestFilter)
+    test(_TestInvalidUtf8Name)
+    ifdef linux then
+      // Some file systems, such as APFS on macOS, reject file names that are
+      // not valid UTF-8.
+      test(_TestGlobInvalidUtf8Name)
+    end
     test(_TestGlob)
     test(_TestIGlob)
 
@@ -108,6 +114,46 @@ class \nodoc\ iso _TestFilter is UnitTest
 
     h.assert_eq[String](m(1)?._1, "34/b/Befd")
     h.assert_array_eq[String](["34"; "b"; "ef"], m(1)?._2)
+
+class \nodoc\ iso _TestInvalidUtf8Name is UnitTest
+  """
+  A name that is not valid UTF-8 matches no pattern.
+  """
+  fun name(): String => "files/Glob invalid UTF-8 name"
+
+  fun apply(h: TestHelper) ? =>
+    let invalid = String.from_array([as U8: 'a'; 0xFF; 'c'])
+    h.assert_false(Glob.fnmatchcase(invalid, "a*c"))
+    h.assert_false(Glob.fnmatchcase(invalid, "a?c"))
+    h.assert_false(Glob.fnmatchcase(invalid, "**"))
+
+    let m = Glob.filter([invalid; "abc"], "a*c")
+    h.assert_eq[USize](1, m.size())
+    h.assert_eq[String]("abc", m(0)?._1)
+
+class \nodoc\ iso _TestGlobInvalidUtf8Name is UnitTest
+  """
+  A file whose path below the root is not valid UTF-8 matches no pattern.
+  """
+  fun name(): String => "files/FilePath.glob invalid UTF-8 name"
+
+  fun apply(h: TestHelper) ? =>
+    let invalid = String.from_array([as U8: 'a'; 0xFF; 'c'])
+    let invalid_dir = String.from_array([as U8: 'e'; 0xFF])
+    let top =
+      _FileHelper.make_files(
+        h, ["abc"; invalid; "d/x"; invalid_dir + "/x"])?
+    try
+      let found = Glob.glob(top, "a*c")
+      h.assert_eq[USize](1, found.size())
+      h.assert_eq[String]("abc", Path.rel(top.path, found(0)?.path)?)
+
+      let below = Glob.glob(top, "*/x")
+      h.assert_eq[USize](1, below.size())
+      h.assert_eq[String]("d/x", Path.rel(top.path, below(0)?.path)?)
+    then
+      h.assert_true(top.remove())
+    end
 
 class \nodoc\ iso _TestGlob is UnitTest
   fun name(): String => "files/FilePath.glob"
