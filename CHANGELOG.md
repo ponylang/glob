@@ -21,6 +21,7 @@ All notable changes to this library will be documented in this file. This projec
 
 - Stop matching names and paths that are not valid UTF-8 ([PR #90](https://github.com/ponylang/glob/pull/90))
 - Update ponylang/regex dependency to 3.0.0 ([PR #90](https://github.com/ponylang/glob/pull/90))
+- Require ponyc 0.78.0 or later ([PR #102](https://github.com/ponylang/glob/pull/102))
 
 ## [2.0.0] - 2026-10-14
 
