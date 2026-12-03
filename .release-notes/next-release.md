@@ -37,3 +37,7 @@ A pattern that contained a non-ASCII character outside a `[...]` bracket express
 
 Some bracket expressions matched nothing or matched the wrong names. Text such as `[:alpha:]` inside a set was read as a POSIX character class. So `Glob.fnmatchcase("a]", "[[:alpha:]]")` was `false` and is now `true`, and `Glob.fnmatchcase("Z", "[[:alpha:]x[ab]")` was `true` and is now `false`. A range whose start comes after its end, such as `z-a`, made the whole pattern match nothing, so `Glob.fnmatchcase("a", "[!z-a]")` was `false` and is now `true`. Every character in a set is now literal except a range, and a range whose start comes after its end matches nothing.
 
+## Speed up `fnmatch` and `fnmatchcase`
+
+`Glob.fnmatch` and `Glob.fnmatchcase` are now several times faster. Each call compiles its pattern and matches one name with it. Before, each call also JIT-compiled the pattern, and the JIT compile took more time than the single match saved. In one measurement, 100,000 calls to `Glob.fnmatchcase` took about 2.0 seconds before and about 0.3 seconds now.
+
