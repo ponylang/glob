@@ -41,3 +41,7 @@ Some bracket expressions matched nothing or matched the wrong names. Text such a
 
 `Glob.fnmatch` and `Glob.fnmatchcase` are now several times faster. Each call compiles its pattern and matches one name with it. Before, each call also JIT-compiled the pattern, and the JIT compile took more time than the single match saved. In one measurement, 100,000 calls to `Glob.fnmatchcase` took about 2.0 seconds before and about 0.3 seconds now.
 
+## Speed up `filter` for short lists of names
+
+`Glob.filter` is now faster when it gets fewer than 50 names. Before, `filter` always JIT-compiled its pattern. A JIT compile takes more time than it saves when the pattern runs against only a few names. Now `filter` uses JIT only for 50 names or more. In one measurement, filtering lists of 10 names, 100,000 names in total, took about 200 milliseconds before and about 70 milliseconds now.
+
