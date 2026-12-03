@@ -21,3 +21,7 @@ glob now requires PCRE2 10.35 or later.
 
 In a pattern, a `]` right after `[!` now belongs to the bracket expression, as a `]` right after `[` already did. Before, that `]` closed the bracket expression, so the pattern matched the wrong names, and often matched none at all. For example, `Glob.fnmatchcase("a", "[!]]")` and `Glob.fnmatchcase(")", "[!]x[ab]")` were `false` and are now `true`. A `[!]` with no closing `]` now matches the literal text `[!]`.
 
+## Fix patterns with non-ASCII characters never matching
+
+A pattern that contained a non-ASCII character outside a `[...]` bracket expression never matched anything. For example, `Glob.fnmatchcase("café", "café")` was `false`, and `Glob.glob` found nothing for the pattern `café` even when a file with that name existed. A non-ASCII character in a pattern now matches the same character in a name.
+
