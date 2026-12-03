@@ -103,12 +103,11 @@ primitive Glob
           res.append("([^/])")
         elseif c == '[' then
           var j = i
-          if (j < n) then
-            if pat(j)? == '!' then
-              j = j + 1
-            elseif pat(j)? == ']' then
-              j = j + 1
-            end
+          if (j < n) and (pat(j)? == '!') then
+            j = j + 1
+          end
+          if (j < n) and (pat(j)? == ']') then
+            j = j + 1
           end
           while (j < n) and (pat(j)? != ']') do
             j = j + 1
