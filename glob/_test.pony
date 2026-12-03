@@ -9,6 +9,7 @@ actor \nodoc\ Main is TestList
     test(_TestFnMatchCase)
     test(_TestFilter)
     test(_TestFilterNonAscii)
+    test(_TestFilterNewline)
     test.property(_TestLiteralPatternMatchesItself)
     test(_TestInvalidUtf8Name)
     ifdef linux then
@@ -18,6 +19,10 @@ actor \nodoc\ Main is TestList
       // HFS+ on macOS stores file names in decomposed form (NFD), so a name
       // written as `café` can read back with different bytes.
       test(_TestGlobNonAsciiName)
+    end
+    ifdef not windows then
+      // Windows rejects file names that contain a newline.
+      test(_TestGlobNewlineName)
     end
     test(_TestGlob)
     test(_TestIGlob)
@@ -52,6 +57,17 @@ actor \nodoc\ Main is TestList
     test(_TestFnMatch("a/c", "a**c", true))
     test(_TestFnMatch("ab/bc", "a**c", true))
     test(_TestFnMatch("a/b/c", "a**c", true))
+
+    // A newline in a name is an ordinary character.
+    test(_TestFnMatch("a\nb", "**", true))
+    test(_TestFnMatch("a\nb", "a**b", true))
+    test(_TestFnMatch("abc\n", "abc", false))
+    test(_TestFnMatch("abc\n", "abc\n", true))
+    test(_TestFnMatch("abc\n", "abc*", true))
+    test(_TestFnMatch("abc\n", "ab?", false))
+    test(_TestFnMatch("a1\n", "a[12]", false))
+    test(_TestFnMatch("a\nb", "a?b", true))
+    test(_TestFnMatch("a\nb", "a*b", true))
 
     test(_TestFnMatch("a1c", "a[12]c", true))
     test(_TestFnMatch("a2c", "a[12]c", true))
@@ -130,7 +146,10 @@ class \nodoc\ iso _TestFnMatch is UnitTest
 
   fun name(): String =>
     "files/" + (if _matches then "" else "!" end) +
-      "Glob.fnmatch(" + _glob + ", " + _path + ")"
+      "Glob.fnmatch(" + _show(_glob) + ", " + _show(_path) + ")"
+
+  fun _show(s: String): String =>
+    s.clone() .> replace("\n", "\\n")
 
   fun apply(h: TestHelper) =>
     h.assert_eq[Bool](_matches, Glob.fnmatch(_glob, _path))
@@ -215,6 +234,7 @@ class \nodoc\ iso _TestLiteralPatternMatchesItself is Property[String]
   fun ref property(s: String, h: PropertyHelper) =>
     h.assert_true(Glob.fnmatchcase(s, s))
     h.assert_false(Glob.fnmatchcase(s + "x", s))
+    h.assert_false(Glob.fnmatchcase(s + "\n", s))
 
 class \nodoc\ iso _TestGlobNonAsciiName is UnitTest
   """
@@ -228,6 +248,39 @@ class \nodoc\ iso _TestGlobNonAsciiName is UnitTest
       let found = Glob.glob(top, "café")
       h.assert_eq[USize](1, found.size())
       h.assert_eq[String]("café", Path.rel(top.path, found(0)?.path)?)
+    then
+      h.assert_true(top.remove())
+    end
+
+class \nodoc\ iso _TestFilterNewline is UnitTest
+  """
+  `**` matches a name that contains a newline.
+  """
+  fun name(): String => "files/Glob.filter newline in name"
+
+  fun apply(h: TestHelper) ? =>
+    let m = Glob.filter(["a\nb"; "ab"], "**")
+    h.assert_eq[USize](2, m.size())
+    h.assert_eq[String]("a\nb", m(0)?._1)
+    h.assert_array_eq[String](["a\nb"], m(0)?._2)
+    h.assert_eq[String]("ab", m(1)?._1)
+    h.assert_array_eq[String](["ab"], m(1)?._2)
+
+class \nodoc\ iso _TestGlobNewlineName is UnitTest
+  """
+  `**` matches a file whose name contains a newline.
+  """
+  fun name(): String => "files/FilePath.glob newline in name"
+
+  fun apply(h: TestHelper) ? =>
+    let top = _FileHelper.make_files(h, ["x\ny"; "xy"])?
+    try
+      let found = Glob.glob(top, "**")
+      let names = Array[String]
+      for fp in found.values() do
+        names.push(Path.rel(top.path, fp.path)?)
+      end
+      h.assert_array_eq_unordered[String](["x\ny"; "xy"], names)
     then
       h.assert_true(top.remove())
     end
