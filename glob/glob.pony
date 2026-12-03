@@ -87,12 +87,15 @@ primitive Glob
     let res = String(n)
     res.append("\\A")  // start of string
     try
-      let alpha_num_regex = Regex("\\w")?
+      // Escape literal text in runs, not byte by byte. RegexEscape.pattern
+      // gives valid UTF-8 only when the input holds whole UTF-8 characters.
+      var literal = String
       var i: USize = 0
       while i < n do
         let c = pat(i)?
         i = i + 1
         if c == '*' then
+          res.append(RegexEscape.pattern(literal = String))
           if (i < n) and (pat(i)? == '*') then
             res.append("(.*)")
             i = i + 1
@@ -100,6 +103,7 @@ primitive Glob
             res.append("([^/]*)")
           end
         elseif c == '?' then
+          res.append(RegexEscape.pattern(literal = String))
           res.append("([^/])")
         elseif c == '[' then
           var j = i
@@ -113,8 +117,9 @@ primitive Glob
             j = j + 1
           end
           if j >= n then
-            res.append("\\[")
+            literal.push(c)
           else
+            res.append(RegexEscape.pattern(literal = String))
             res.append("([")
             if pat(i)? == '!' then
               res.append("^")
@@ -130,14 +135,10 @@ primitive Glob
             i = j + 1
           end
         else
-          match \exhaustive\ alpha_num_regex.has_match(String(1) .> push(c))
-          | true => None
-          | false => res.append("\\")
-          | let _: RegexMatchError => res.append("\\")
-          end
-          res.push(c)
+          literal.push(c)
         end
       end
+      res.append(RegexEscape.pattern(literal))
       // end of string + (?ms) multiline and dotall flags
       res.append("\\Z(?ms)")
     end

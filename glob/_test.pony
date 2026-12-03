@@ -8,11 +8,16 @@ actor \nodoc\ Main is TestList
   fun tag tests(test: PonyTest) =>
     test(_TestFnMatchCase)
     test(_TestFilter)
+    test(_TestFilterNonAscii)
+    test.property(_TestLiteralPatternMatchesItself)
     test(_TestInvalidUtf8Name)
     ifdef linux then
       // Some file systems, such as APFS on macOS, reject file names that are
       // not valid UTF-8.
       test(_TestGlobInvalidUtf8Name)
+      // HFS+ on macOS stores file names in decomposed form (NFD), so a name
+      // written as `café` can read back with different bytes.
+      test(_TestGlobNonAsciiName)
     end
     test(_TestGlob)
     test(_TestIGlob)
@@ -56,6 +61,19 @@ actor \nodoc\ Main is TestList
     test(_TestFnMatch("a1c", "a[!12]c", false))
     test(_TestFnMatch("a11c", "a[12]c", false))
     test(_TestFnMatch("a12c", "a[12]c", false))
+
+    // Non-ASCII characters match themselves, also next to wildcards.
+    test(_TestFnMatch("é", "é", true))
+    test(_TestFnMatch("café", "café", true))
+    test(_TestFnMatch("cafe", "café", false))
+    test(_TestFnMatch("日本", "日本", true))
+    test(_TestFnMatch("日本", "日", false))
+    test(_TestFnMatch("日本", "日?", true))
+    test(_TestFnMatch("€5", "€?", true))
+    test(_TestFnMatch("日本.txt", "日本.*", true))
+    test(_TestFnMatch("日本xtxt", "日本.*", false))
+    test(_TestFnMatch("𝄞", "𝄞", true))
+    test(_TestFnMatch("𝄞x", "𝄞?", true))
 
     // A `]` right after `[` or `[!` is part of the set.
     test(_TestFnMatch("]", "[]]", true))
@@ -166,6 +184,50 @@ class \nodoc\ iso _TestGlobInvalidUtf8Name is UnitTest
       let below = Glob.glob(top, "*/x")
       h.assert_eq[USize](1, below.size())
       h.assert_eq[String]("d/x", Path.rel(top.path, below(0)?.path)?)
+    then
+      h.assert_true(top.remove())
+    end
+
+class \nodoc\ iso _TestFilterNonAscii is UnitTest
+  """
+  A pattern with non-ASCII literal text matches names that contain that text.
+  """
+  fun name(): String => "files/Glob.filter non-ASCII pattern"
+
+  fun apply(h: TestHelper) ? =>
+    let m = Glob.filter(["café/x"; "cafe/y"], "café/*")
+    h.assert_eq[USize](1, m.size())
+    h.assert_eq[String]("café/x", m(0)?._1)
+    h.assert_array_eq[String](["x"], m(0)?._2)
+
+class \nodoc\ iso _TestLiteralPatternMatchesItself is Property[String]
+  """
+  A pattern without wildcards or brackets matches itself and nothing longer.
+  """
+  fun name(): String => "files/Glob.fnmatchcase literal pattern matches itself"
+
+  fun gen(): Generator[String] =>
+    Generators.unicode().filter(
+      {(s) =>
+        (s, not (s.contains("*") or s.contains("?") or s.contains("[")))
+      })
+
+  fun ref property(s: String, h: PropertyHelper) =>
+    h.assert_true(Glob.fnmatchcase(s, s))
+    h.assert_false(Glob.fnmatchcase(s + "x", s))
+
+class \nodoc\ iso _TestGlobNonAsciiName is UnitTest
+  """
+  A file whose name has non-ASCII characters matches a pattern with them.
+  """
+  fun name(): String => "files/FilePath.glob non-ASCII name"
+
+  fun apply(h: TestHelper) ? =>
+    let top = _FileHelper.make_files(h, ["café"; "cafe"])?
+    try
+      let found = Glob.glob(top, "café")
+      h.assert_eq[USize](1, found.size())
+      h.assert_eq[String]("café", Path.rel(top.path, found(0)?.path)?)
     then
       h.assert_true(top.remove())
     end
