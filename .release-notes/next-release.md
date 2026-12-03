@@ -33,3 +33,7 @@ A pattern that contained a non-ASCII character outside a `[...]` bracket express
 
 `Glob.fnmatch`, `Glob.fnmatchcase`, `Glob.filter`, `Glob.glob`, and `Glob.iglob` now free their regular expression memory as soon as they are done with it. Before, each call kept its compiled pattern in memory, and `filter`, `glob`, and `iglob` also kept the data for each matching name, until garbage collection collected it. Garbage collection can run only after the calling behavior ends, so this memory grew with the number of calls and matches in one behavior. In one measurement, 100,000 calls to `Glob.fnmatchcase` in one behavior reached a peak of about 185 MiB before and about 63 MiB now. One call to `Glob.filter` with 1,000,000 names that all match the pattern reached about 913 MiB before and about 715 MiB now.
 
+## Fix bracket expressions that contain POSIX class syntax or a reversed range
+
+Some bracket expressions matched nothing or matched the wrong names. Text such as `[:alpha:]` inside a set was read as a POSIX character class. So `Glob.fnmatchcase("a]", "[[:alpha:]]")` was `false` and is now `true`, and `Glob.fnmatchcase("Z", "[[:alpha:]x[ab]")` was `true` and is now `false`. A range whose start comes after its end, such as `z-a`, made the whole pattern match nothing, so `Glob.fnmatchcase("a", "[!z-a]")` was `false` and is now `true`. Every character in a set is now literal except a range, and a range whose start comes after its end matches nothing.
+

@@ -1,3 +1,0 @@
-## Fix bracket expressions that contain POSIX class syntax or a reversed range
-
-Some bracket expressions matched nothing or matched the wrong names. Text such as `[:alpha:]` inside a set was read as a POSIX character class. So `Glob.fnmatchcase("a]", "[[:alpha:]]")` was `false` and is now `true`, and `Glob.fnmatchcase("Z", "[[:alpha:]x[ab]")` was `true` and is now `false`. A range whose start comes after its end, such as `z-a`, made the whole pattern match nothing, so `Glob.fnmatchcase("a", "[!z-a]")` was `false` and is now `true`. Every character in a set is now literal except a range, and a range whose start comes after its end matches nothing.
