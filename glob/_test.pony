@@ -57,6 +57,21 @@ actor \nodoc\ Main is TestList
     test(_TestFnMatch("a11c", "a[12]c", false))
     test(_TestFnMatch("a12c", "a[12]c", false))
 
+    // A `]` right after `[` or `[!` is part of the set.
+    test(_TestFnMatch("]", "[]]", true))
+    test(_TestFnMatch("a", "[]]", false))
+    test(_TestFnMatch("a", "[!]]", true))
+    test(_TestFnMatch("]", "[!]]", false))
+    test(_TestFnMatch("b", "[!]a]", true))
+    test(_TestFnMatch("]", "[!]a]", false))
+    test(_TestFnMatch("a", "[!]a]", false))
+    test(_TestFnMatch(")", "[!]x[ab]", true))
+    test(_TestFnMatch("x", "[!]x[ab]", false))
+    // A `[` without a closing `]` is literal.
+    test(_TestFnMatch("[!]", "[!]", true))
+    test(_TestFnMatch("[!", "[!", true))
+    test(_TestFnMatch("x", "[!", false))
+
 primitive \nodoc\ _FileHelper
   fun make_files(h: TestHelper, files: Array[String]): FilePath ? =>
     let top =
