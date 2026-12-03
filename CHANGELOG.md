@@ -12,6 +12,7 @@ All notable changes to this library will be documented in this file. This projec
 - Reduce memory use of `fnmatch`, `fnmatchcase`, `filter`, `glob`, and `iglob` ([PR #96](https://github.com/ponylang/glob/pull/96))
 - Fix bracket expressions that contain POSIX class syntax or a reversed range ([PR #98](https://github.com/ponylang/glob/pull/98))
 - Speed up `fnmatch` and `fnmatchcase` ([PR #99](https://github.com/ponylang/glob/pull/99))
+- Speed up `filter` for short lists of names ([PR #101](https://github.com/ponylang/glob/pull/101))
 
 ### Added
 
