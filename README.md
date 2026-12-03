@@ -10,7 +10,7 @@ Production ready.
 
 ## Installation
 
-* Requires ponyc 0.76.0 or later.
+* Requires ponyc 0.78.0 or later.
 * Install [corral](https://github.com/ponylang/corral)
 * `corral add github.com/ponylang/glob.git --version 2.0.0`
 * `corral fetch` to fetch your dependencies
