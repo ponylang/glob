@@ -85,7 +85,7 @@ primitive Glob
     """
     let n = pat.size()
     let res = String(n)
-    res.append("\\A")  // start of string
+    res.append("\\A")
     try
       // Escape literal text in runs, not byte by byte. RegexEscape.pattern
       // gives valid UTF-8 only when the input holds whole UTF-8 characters.
@@ -97,7 +97,8 @@ primitive Glob
         if c == '*' then
           res.append(RegexEscape.pattern(literal = String))
           if (i < n) and (pat(i)? == '*') then
-            res.append("(.*)")
+            // `(?s:` lets `.` match a newline.
+            res.append("((?s:.*))")
             i = i + 1
           else
             res.append("([^/]*)")
@@ -139,8 +140,8 @@ primitive Glob
         end
       end
       res.append(RegexEscape.pattern(literal))
-      // end of string + (?ms) multiline and dotall flags
-      res.append("\\Z(?ms)")
+      // Unlike `\Z`, `\z` does not match before a final newline.
+      res.append("\\z")
     end
     res
 
