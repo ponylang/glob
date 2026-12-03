@@ -49,10 +49,14 @@ primitive Glob
     Tests whether `name` matches `pattern`, including case.
     """
     try
-      match \exhaustive\ Regex(translate(pattern))?.has_match(name)
-      | let matched: Bool => matched
-      | let _: RegexMatchError => false
-      end
+      let regex = Regex(translate(pattern))?
+      let matched =
+        match \exhaustive\ regex.has_match(name)
+        | let m: Bool => m
+        | let _: RegexMatchError => false
+        end
+      regex.dispose()
+      matched
     else
       false
     end
@@ -70,11 +74,14 @@ primitive Glob
       let regex = Regex(translate(Path.normcase(pattern)))?
       for name in names.values() do
         match \exhaustive\ regex(Path.normcase(name))
-        | let m: Match => result.push((name, m.groups()))
+        | let m: Match =>
+          result.push((name, m.groups()))
+          m.dispose()
         | RegexNoMatch => None
         | let _: RegexMatchError => None
         end
       end
+      regex.dispose()
     end
     result
 
@@ -175,7 +182,9 @@ primitive Glob
             Path.rel(root.path, p.path)?
           end
         match \exhaustive\ compiled_pattern(subject)
-        | let m: Match => glob_handler(p, m.groups())
+        | let m: Match =>
+          glob_handler(p, m.groups())
+          m.dispose()
         | RegexNoMatch => None
         | let _: RegexMatchError => None
         end
@@ -193,9 +202,7 @@ primitive Glob
     // TODO: do something efficient by looking at parts of the pattern that do
     // not contain wildcards and expanding them before walking.
     try
-      root.walk(this~_apply_glob_to_walk(
-        pattern,
-        Regex(translate(Path.normcase(pattern)))?,
-        root,
-        glob_handler))
+      let regex = Regex(translate(Path.normcase(pattern)))?
+      root.walk(this~_apply_glob_to_walk(pattern, regex, root, glob_handler))
+      regex.dispose()
     end

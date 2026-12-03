@@ -321,11 +321,13 @@ class \nodoc\ iso _TestIGlob is UnitTest
       _FileHelper.make_files(
         h, ["a/1"; "a/2"; "b"; "c/1"; "c/4"])?
     try
+      let seen = Array[String]
       Glob.iglob(
         top,
         "*/1",
         {(f: FilePath, matches: Array[String]) =>
           try
+            seen.push(matches(0)?)
             match matches(0)?
             | "a" =>
               h.assert_eq[String](
@@ -339,6 +341,7 @@ class \nodoc\ iso _TestIGlob is UnitTest
             h.fail("Unexpected match: " + f.path)
           end
         })
+      h.assert_array_eq_unordered[String](["a"; "c"], seen)
     then
       h.assert_true(top.remove())
     end
