@@ -6,6 +6,7 @@ All notable changes to this library will be documented in this file. This projec
 
 ### Fixed
 
+- Fix `]` right after `[!` closing a bracket expression ([PR #92](https://github.com/ponylang/glob/pull/92))
 
 ### Added
 
