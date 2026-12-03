@@ -2,7 +2,7 @@
 
 All notable changes to this library will be documented in this file. This project adheres to [Semantic Versioning](http://semver.org/) and [Keep a CHANGELOG](http://keepachangelog.com/).
 
-## [unreleased] - unreleased
+## [3.0.0] - 2026-12-03
 
 ### Fixed
 
@@ -13,9 +13,6 @@ All notable changes to this library will be documented in this file. This projec
 - Fix bracket expressions that contain POSIX class syntax or a reversed range ([PR #98](https://github.com/ponylang/glob/pull/98))
 - Speed up `fnmatch` and `fnmatchcase` ([PR #99](https://github.com/ponylang/glob/pull/99))
 - Speed up `filter` for short lists of names ([PR #101](https://github.com/ponylang/glob/pull/101))
-
-### Added
-
 
 ### Changed
 
