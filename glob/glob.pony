@@ -54,7 +54,9 @@ primitive Glob
     Tests whether `name` matches `pattern`, including case.
     """
     try
-      let regex = Regex(translate(pattern))?
+      // A call matches one name with its compiled pattern. A JIT compile
+      // usually costs more time than it saves on one match.
+      let regex = Regex(translate(pattern) where jit = false)?
       let matched =
         match \exhaustive\ regex.has_match(name)
         | let m: Bool => m
