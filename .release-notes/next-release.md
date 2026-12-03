@@ -29,3 +29,7 @@ A pattern that contained a non-ASCII character outside a `[...]` bracket express
 
 `**` did not match a newline, and a name with one extra newline at the end matched a pattern without it. Now `**` matches a newline like any other character, and a pattern must match the whole name. `Glob.fnmatchcase("a\nb", "**")` was `false` and is now `true`. `Glob.glob` with the pattern `**` now finds a file whose name contains a newline. `Glob.fnmatchcase("abc\n", "abc")` was `true` and is now `false`.
 
+## Reduce memory use of `fnmatch`, `fnmatchcase`, `filter`, `glob`, and `iglob`
+
+`Glob.fnmatch`, `Glob.fnmatchcase`, `Glob.filter`, `Glob.glob`, and `Glob.iglob` now free their regular expression memory as soon as they are done with it. Before, each call kept its compiled pattern in memory, and `filter`, `glob`, and `iglob` also kept the data for each matching name, until garbage collection collected it. Garbage collection can run only after the calling behavior ends, so this memory grew with the number of calls and matches in one behavior. In one measurement, 100,000 calls to `Glob.fnmatchcase` in one behavior reached a peak of about 185 MiB before and about 63 MiB now. One call to `Glob.filter` with 1,000,000 names that all match the pattern reached about 913 MiB before and about 715 MiB now.
+
