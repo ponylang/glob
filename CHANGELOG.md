@@ -7,6 +7,7 @@ All notable changes to this library will be documented in this file. This projec
 ### Fixed
 
 - Fix `]` right after `[!` closing a bracket expression ([PR #92](https://github.com/ponylang/glob/pull/92))
+- Fix patterns with non-ASCII characters never matching ([PR #94](https://github.com/ponylang/glob/pull/94))
 
 ### Added
 
