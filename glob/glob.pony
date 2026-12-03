@@ -28,6 +28,11 @@ primitive Glob
       [seq]   | matches any character in seq
       [!seq]  | matches any char not in seq
 
+  In a `[seq]`, `x-y` is a range of characters. A range whose start comes
+  after its end matches nothing. Every other character in `seq` is literal,
+  so `[[:alpha:]]` matches one of `[:alph` followed by `]`. A `!` negates the
+  set only when it comes first.
+
   A name that is not valid UTF-8 never matches a pattern. For `glob` and
   `iglob`, the name is the path of each file relative to the root, or the full
   path when the pattern is absolute.
@@ -128,18 +133,11 @@ primitive Glob
             literal.push(c)
           else
             res.append(RegexEscape.pattern(literal = String))
-            res.append("([")
-            if pat(i)? == '!' then
-              res.append("^")
-              i = i + 1
-            elseif pat(i)? == '^' then
-              res.append("\\^")
+            let negated = pat(i)? == '!'
+            if negated then
               i = i + 1
             end
-            let sub =
-              recover ref pat.substring(i.isize(), j.isize()) end
-            res.append(sub .> replace("\\","\\\\"))
-            res.append("])")
+            res.append(_translate_set(pat, i, j, negated))
             i = j + 1
           end
         else
@@ -151,6 +149,89 @@ primitive Glob
       res.append("\\z")
     end
     res
+
+  fun _translate_set(pat: String, start: USize, stop: USize, negated: Bool)
+    : String
+  =>
+    """
+    Translates the set between `start` and `stop` in `pat` to a regular
+    expression group that matches one character in the set, or one character
+    not in the set when `negated`.
+    """
+    // Each character's offset, byte length and code point.
+    let chars = Array[(USize, USize, U32)]
+    var has_invalid = false
+    var k = start
+    while k < stop do
+      (let cp, let len) =
+        try pat.utf32(k.isize())? else _Unreachable(); (0xFFFD, 1) end
+      chars.push((k, len.usize(), cp))
+      has_invalid = has_invalid or _invalid_utf8(cp, len.usize())
+      k = k + len.usize()
+    end
+
+    let set = String
+    var a: USize = 0
+    while a < chars.size() do
+      try
+        (let lo_at, let lo_len, let lo) = chars(a)?
+        if ((a + 2) < chars.size()) and (chars(a + 1)?._3 == '-') then
+          (let hi_at, let hi_len, let hi) = chars(a + 2)?
+          // In a set with a byte that is not valid UTF-8, drop no range: a
+          // dropped range could join the bytes around it into a valid
+          // character. Kept, the set fails to compile and matches nothing.
+          if (lo <= hi) or has_invalid then
+            _push_set_char(set, pat, lo_at, lo_len)
+            set.push('-')
+            _push_set_char(set, pat, hi_at, hi_len)
+          end
+          a = a + 3
+        else
+          _push_set_char(set, pat, lo_at, lo_len)
+          a = a + 1
+        end
+      else
+        _Unreachable()
+        return ""
+      end
+    end
+
+    if set.size() == 0 then
+      if negated then "((?s:.))" else "((?!))" end
+    else
+      "([" + (if negated then "^" else "" end) + set + "])"
+    end
+
+  fun _ascii_alphanumeric(c: U8): Bool =>
+    ((c >= 'a') and (c <= 'z')) or ((c >= 'A') and (c <= 'Z')) or
+      ((c >= '0') and (c <= '9'))
+
+  fun _invalid_utf8(cp: U32, len: USize): Bool =>
+    // `utf32` reports a byte that is not valid UTF-8 as U+FFFD with length 1.
+    (cp == 0xFFFD) and (len == 1)
+
+  fun _push_set_char(set: String ref, pat: String, at: USize, len: USize) =>
+    """
+    Appends the character at `at` in `pat` to `set` as a literal in a regular
+    expression character class.
+    """
+    try
+      let c = pat(at)?
+      if (len == 1) and (c < 0x80) then
+        if c == 0 then
+          set.append("\\x00")
+        else
+          if not _ascii_alphanumeric(c) then
+            set.push('\\')
+          end
+          set.push(c)
+        end
+      else
+        set.append(pat.trim(at, at + len))
+      end
+    else
+      _Unreachable()
+    end
 
   fun glob(root_path: FilePath, pattern: String): Array[FilePath] =>
     """

@@ -10,6 +10,9 @@ actor \nodoc\ Main is TestList
     test(_TestFilter)
     test(_TestFilterNonAscii)
     test(_TestFilterNewline)
+    test(_TestFilterEmptySet)
+    test(_TestInvalidUtf8Range)
+    test(_TestSetEscaping)
     test.property(_TestLiteralPatternMatchesItself)
     test(_TestInvalidUtf8Name)
     ifdef linux then
@@ -101,6 +104,37 @@ actor \nodoc\ Main is TestList
     test(_TestFnMatch("a", "[!]a]", false))
     test(_TestFnMatch(")", "[!]x[ab]", true))
     test(_TestFnMatch("x", "[!]x[ab]", false))
+    // Every character in a set is literal, except a range.
+    test(_TestFnMatch("a]", "[[:alpha:]]", true))
+    test(_TestFnMatch("x]", "[[:alpha:]]", false))
+    test(_TestFnMatch("a]", "[[=a=]]", true))
+    test(_TestFnMatch("a]", "[[.a.]]", true))
+    test(_TestFnMatch("Z", "[[:alpha:]x[ab]", false))
+    test(_TestFnMatch("pxa", "[[:alpha:]x[ab]", true))
+    test(_TestFnMatch("-", "[a-]", true))
+    test(_TestFnMatch("-", "[-a]", true))
+    test(_TestFnMatch("^", "[^a]", true))
+    test(_TestFnMatch("b", "[^a]", false))
+    test(_TestFnMatch("\\", "[\\]", true))
+    test(_TestFnMatch("本", "[日-本]", true))
+    test(_TestFnMatch("b", "[a-c]", true))
+    test(_TestFnMatch("d", "[a-c]", false))
+    test(_TestFnMatch("a", "[a-a]", true))
+    test(_TestFnMatch("か", "[あ-ん]", true))
+    test(_TestFnMatch("+", "[*-/]", true))
+    test(_TestFnMatch("-", "[a-c-e]", true))
+    test(_TestFnMatch("d", "[a-c-e]", false))
+    // A `!` negates a set only when it comes first.
+    test(_TestFnMatch("!", "[日-/!]", true))
+    test(_TestFnMatch("x", "[日-/!]", false))
+    // A range whose start comes after its end matches nothing.
+    test(_TestFnMatch("a", "[z-a]", false))
+    test(_TestFnMatch("b", "[z-ab]", true))
+    test(_TestFnMatch("a", "[!z-a]", true))
+    test(_TestFnMatch("\n", "[!z-a]", true))
+    test(_TestFnMatch("ab", "[!z-a]", false))
+    test(_TestFnMatch("a", "[z-a]a", false))
+    test(_TestFnMatch("a", "[本-日]", false))
     // A `[` without a closing `]` is literal.
     test(_TestFnMatch("[!]", "[!]", true))
     test(_TestFnMatch("[!", "[!", true))
@@ -283,6 +317,64 @@ class \nodoc\ iso _TestGlobNewlineName is UnitTest
       h.assert_array_eq_unordered[String](["x\ny"; "xy"], names)
     then
       h.assert_true(top.remove())
+    end
+
+class \nodoc\ iso _TestFilterEmptySet is UnitTest
+  """
+  A negated set that holds only a reversed range matches any one character
+  and still captures it as a group.
+  """
+  fun name(): String => "files/Glob.filter negated empty set"
+
+  fun apply(h: TestHelper) ? =>
+    let m = Glob.filter(["x1"; "x2"], "[!z-a]1")
+    h.assert_eq[USize](1, m.size())
+    h.assert_eq[String]("x1", m(0)?._1)
+    h.assert_array_eq[String](["x"], m(0)?._2)
+
+class \nodoc\ iso _TestInvalidUtf8Range is UnitTest
+  """
+  A pattern with a range that has a byte that is not valid UTF-8 matches
+  nothing.
+  """
+  fun name(): String => "files/Glob invalid UTF-8 range"
+
+  fun apply(h: TestHelper) =>
+    h.assert_false(
+      Glob.fnmatchcase("b", _bytes([as U8: '['; '!'; 0xFF; '-'; 'a'; ']'])))
+    h.assert_false(Glob.fnmatchcase("b", _bytes([as U8: '['; '!'; 0xFF; ']'])))
+    h.assert_false(
+      Glob.fnmatchcase(
+        "b", "[!\U01D11E-" + _bytes([as U8: 0xFF]) + "]"))
+    // Dropping `z-a` must not join 0xC3 and 0xA9 into `é`.
+    h.assert_false(
+      Glob.fnmatchcase(
+        "xéy", _bytes([as U8: 'x'; '['; 0xC3; 'z'; '-'; 'a'; 0xA9; ']'; 'y'])))
+    // A real U+FFFD is a valid character.
+    h.assert_true(Glob.fnmatchcase("b", "[!\uFFFD-a]"))
+
+  fun _bytes(b: Array[U8] val): String =>
+    String.from_array(b)
+
+class \nodoc\ iso _TestSetEscaping is UnitTest
+  """
+  Every ASCII character in a set is literal.
+  """
+  fun name(): String => "files/Glob set escaping"
+
+  fun apply(h: TestHelper) =>
+    var c: U8 = 0
+    while c < 0x80 do
+      if c != ']' then
+        let ch = String.from_array([c])
+        let other = if (c == 'y') then "w" else "y" end
+        let set: String = "[x" + ch + "]"
+        h.assert_true(Glob.fnmatchcase(ch, set), "matches " + c.string())
+        h.assert_false(Glob.fnmatchcase(other, set), "rejects " + c.string())
+        h.assert_false(
+          Glob.fnmatchcase(ch, "[!x" + ch + "]"), "negated " + c.string())
+      end
+      c = c + 1
     end
 
 class \nodoc\ iso _TestGlob is UnitTest
