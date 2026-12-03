@@ -17,3 +17,7 @@ Glob.fnmatchcase(name, "a*c") // false
 glob now uses ponylang/regex 3.0.0. ponylang/regex 3.0.0 changes its API. If your program also uses ponylang/regex directly, update it to 3.0.0. See the [ponylang/regex 3.0.0 release](https://github.com/ponylang/regex/releases/tag/3.0.0) for its changes.
 
 glob now requires PCRE2 10.35 or later.
+## Fix `]` right after `[!` closing a bracket expression
+
+In a pattern, a `]` right after `[!` now belongs to the bracket expression, as a `]` right after `[` already did. Before, that `]` closed the bracket expression, so the pattern matched the wrong names, and often matched none at all. For example, `Glob.fnmatchcase("a", "[!]]")` and `Glob.fnmatchcase(")", "[!]x[ab]")` were `false` and are now `true`. A `[!]` with no closing `]` now matches the literal text `[!]`.
+
