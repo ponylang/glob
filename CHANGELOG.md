@@ -9,6 +9,7 @@ All notable changes to this library will be documented in this file. This projec
 - Fix `]` right after `[!` closing a bracket expression ([PR #92](https://github.com/ponylang/glob/pull/92))
 - Fix patterns with non-ASCII characters never matching ([PR #94](https://github.com/ponylang/glob/pull/94))
 - Fix how patterns match names that contain a newline ([PR #95](https://github.com/ponylang/glob/pull/95))
+- Reduce memory use of `fnmatch`, `fnmatchcase`, `filter`, `glob`, and `iglob` ([PR #96](https://github.com/ponylang/glob/pull/96))
 
 ### Added
 
