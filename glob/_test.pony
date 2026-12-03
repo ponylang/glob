@@ -1,3 +1,4 @@
+use "collections"
 use "files"
 use "pony_test"
 
@@ -8,6 +9,7 @@ actor \nodoc\ Main is TestList
   fun tag tests(test: PonyTest) =>
     test(_TestFnMatchCase)
     test(_TestFilter)
+    test(_TestFilterManyNames)
     test(_TestFilterNonAscii)
     test(_TestFilterNewline)
     test(_TestFilterEmptySet)
@@ -200,6 +202,30 @@ class \nodoc\ iso _TestFilter is UnitTest
 
     h.assert_eq[String](m(1)?._1, "34/b/Befd")
     h.assert_array_eq[String](["34"; "b"; "ef"], m(1)?._2)
+
+class \nodoc\ iso _TestFilterManyNames is UnitTest
+  """
+  `filter` returns every match from a list longer than the size at which
+  `filter` starts to JIT-compile its pattern.
+  """
+  fun name(): String => "files/Glob.filter many names"
+
+  fun apply(h: TestHelper) ? =>
+    let names = Array[String](300)
+    for _ in Range[USize].till(0, 100) do
+      names.push("12/a/Bcd")
+      names.push("12/q/abd")
+      names.push("34/b/Befd")
+    end
+    let m = Glob.filter(names, "*/?/B*d")
+    h.assert_eq[USize](200, m.size())
+
+    for i in Range[USize].till(0, 100) do
+      h.assert_eq[String]("12/a/Bcd", m(2 * i)?._1)
+      h.assert_array_eq[String](["12"; "a"; "c"], m(2 * i)?._2)
+      h.assert_eq[String]("34/b/Befd", m((2 * i) + 1)?._1)
+      h.assert_array_eq[String](["34"; "b"; "ef"], m((2 * i) + 1)?._2)
+    end
 
 class \nodoc\ iso _TestInvalidUtf8Name is UnitTest
   """

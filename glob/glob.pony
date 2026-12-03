@@ -78,7 +78,10 @@ primitive Glob
     """
     let result = recover Array[(String, Array[String])] end
     try
-      let regex = Regex(translate(Path.normcase(pattern)))?
+      // A JIT compile costs more time than it saves unless the compiled
+      // pattern runs against about 50 names or more.
+      let regex =
+        Regex(translate(Path.normcase(pattern)) where jit = names.size() >= 50)?
       for name in names.values() do
         match \exhaustive\ regex(Path.normcase(name))
         | let m: Match =>
