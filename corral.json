@@ -13,7 +13,7 @@
   "deps": [
     {
       "locator": "github.com/ponylang/regex.git",
-      "version": "b82638e346e033d4b9d3d476e9dfb30898475273"
+      "version": "6799a9407bec5b97c5f72cb82ec52397b33d8e58"
     }
   ]
 }
